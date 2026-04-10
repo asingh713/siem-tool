@@ -1,0 +1,9 @@
+data/siem.db
+data/siem.db-wal
+data/siem.db-shm
+node/node_modules/
+python/__pycache__/
+**/__pycache__/
+*.pyc
+.env
+*.log

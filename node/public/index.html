@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIEM Dashboard</title>
+  <link rel="stylesheet" href="/css/dashboard.css" />
+  <!-- Chart.js via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+<div class="app-layout">
+
+  <!-- ══════════════════════════════════════════════════════════
+       HEADER
+  ══════════════════════════════════════════════════════════ -->
+  <header>
+    <div class="header-brand">
+      <div class="logo-icon">S</div>
+      <div>
+        <h1>SIEM Dashboard</h1>
+        <span class="brand-sub">Security Information &amp; Event Management</span>
+      </div>
+    </div>
+    <div class="header-meta">
+      <div class="status-indicator">
+        <span class="status-dot" id="status-dot"></span>
+        <span id="status-text">Connecting…</span>
+      </div>
+      <span class="last-updated" id="last-updated">—</span>
+    </div>
+  </header>
+
+  <!-- ══════════════════════════════════════════════════════════
+       TAB NAVIGATION
+  ══════════════════════════════════════════════════════════ -->
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="overview">
+      &#9783; Overview
+    </button>
+    <button class="tab-btn" data-tab="events">
+      &#9783; Events
+    </button>
+    <button class="tab-btn" data-tab="alerts">
+      &#9888; Alerts
+      <span class="tab-badge" id="alerts-tab-badge">0</span>
+    </button>
+    <button class="tab-btn" data-tab="topips">
+      &#9782; Top IPs
+    </button>
+  </nav>
+
+  <!-- ══════════════════════════════════════════════════════════
+       MAIN CONTENT
+  ══════════════════════════════════════════════════════════ -->
+  <main class="main-content">
+
+    <!-- ─────────────────────────────────────────────────────
+         OVERVIEW TAB
+    ───────────────────────────────────────────────────────── -->
+    <section id="tab-overview" class="tab-panel active">
+
+      <!-- Stat cards -->
+      <div class="stats-grid">
+        <div class="stat-card info">
+          <span class="stat-label">Events (24 h)</span>
+          <span class="stat-value" id="stat-events-24h">—</span>
+          <span class="stat-sub">log events ingested</span>
+        </div>
+        <div class="stat-card warning">
+          <span class="stat-label">Open Alerts</span>
+          <span class="stat-value" id="stat-alerts-open">—</span>
+          <span class="stat-sub">require attention</span>
+        </div>
+        <div class="stat-card critical">
+          <span class="stat-label">Critical Alerts</span>
+          <span class="stat-value" id="stat-critical">—</span>
+          <span class="stat-sub">highest severity</span>
+        </div>
+        <div class="stat-card success">
+          <span class="stat-label">Unique IPs</span>
+          <span class="stat-value" id="stat-unique-ips">—</span>
+          <span class="stat-sub">seen in last 24 h</span>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="charts-grid">
+        <div class="chart-card">
+          <h3>Events per Hour — Last 24 h</h3>
+          <div class="chart-container">
+            <canvas id="timelineChart"></canvas>
+          </div>
+        </div>
+        <div class="chart-card">
+          <h3>Event Types Breakdown</h3>
+          <div class="chart-container">
+            <canvas id="eventTypesChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent alerts mini-table -->
+      <div class="card">
+        <div class="card-header">
+          <h3>Recent Open Alerts</h3>
+          <button class="btn btn-ghost btn-sm" onclick="switchTab('alerts')">View all →</button>
+        </div>
+        <div class="table-wrap">
+          <table class="mini-table">
+            <thead>
+              <tr>
+                <th>Severity</th>
+                <th>Title</th>
+                <th>Source IP</th>
+                <th>Last Seen</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="recent-alerts-body">
+              <tr class="loading-row"><td colspan="5"><span class="spinner"></span> Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section><!-- /overview -->
+
+    <!-- ─────────────────────────────────────────────────────
+         EVENTS TAB
+    ───────────────────────────────────────────────────────── -->
+    <section id="tab-events" class="tab-panel">
+
+      <div class="card">
+        <!-- Filter bar -->
+        <div class="filter-bar">
+          <div class="filter-group">
+            <label for="filter-source">Source</label>
+            <select id="filter-source">
+              <option value="">All sources</option>
+              <option value="auth_log">auth_log</option>
+              <option value="web_log">web_log</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="filter-type">Event Type</label>
+            <select id="filter-type">
+              <option value="">All types</option>
+              <option value="ssh_failed">ssh_failed</option>
+              <option value="ssh_success">ssh_success</option>
+              <option value="http_request">http_request</option>
+              <option value="sudo">sudo</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="filter-ip">IP Address</label>
+            <input id="filter-ip" type="text" placeholder="e.g. 203.0.113.42" />
+          </div>
+          <div class="filter-group" style="justify-content:flex-end">
+            <label>&nbsp;</label>
+            <button class="btn btn-primary" id="events-filter-apply">Apply</button>
+          </div>
+        </div>
+
+        <!-- Events table -->
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Timestamp</th>
+                <th>Source</th>
+                <th>IP Address</th>
+                <th>User</th>
+                <th>Event Type</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody id="events-table-body">
+              <tr class="loading-row"><td colspan="6"><span class="spinner"></span> Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Pagination -->
+        <div class="pagination" id="events-pagination"></div>
+      </div>
+
+    </section><!-- /events -->
+
+    <!-- ─────────────────────────────────────────────────────
+         ALERTS TAB
+    ───────────────────────────────────────────────────────── -->
+    <section id="tab-alerts" class="tab-panel">
+
+      <div class="card">
+        <!-- Filter bar -->
+        <div class="filter-bar">
+          <div class="filter-group">
+            <label for="filter-alert-severity">Severity</label>
+            <select id="filter-alert-severity">
+              <option value="">All severities</option>
+              <option value="CRITICAL">CRITICAL</option>
+              <option value="HIGH">HIGH</option>
+              <option value="MEDIUM">MEDIUM</option>
+              <option value="LOW">LOW</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="filter-alert-status">Status</label>
+            <select id="filter-alert-status">
+              <option value="">All statuses</option>
+              <option value="open">open</option>
+              <option value="acknowledged">acknowledged</option>
+              <option value="closed">closed</option>
+            </select>
+          </div>
+          <div class="filter-group" style="justify-content:flex-end">
+            <label>&nbsp;</label>
+            <button class="btn btn-primary" id="alerts-filter-apply">Apply</button>
+          </div>
+        </div>
+
+        <!-- Alerts table -->
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Severity</th>
+                <th>Rule</th>
+                <th>Title / Description</th>
+                <th>Source IP</th>
+                <th style="text-align:center">Events</th>
+                <th>First Seen</th>
+                <th>Last Seen</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="alerts-table-body">
+              <tr class="loading-row"><td colspan="9"><span class="spinner"></span> Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section><!-- /alerts -->
+
+    <!-- ─────────────────────────────────────────────────────
+         TOP IPs TAB
+    ───────────────────────────────────────────────────────── -->
+    <section id="tab-topips" class="tab-panel">
+
+      <div class="top-ips-layout">
+        <!-- Chart -->
+        <div class="chart-card">
+          <h3>Top 10 IPs by Event Count (Last 24 h)</h3>
+          <div class="top-ips-chart-wrap">
+            <canvas id="topIPsChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Table -->
+        <div class="card" style="margin-bottom:0">
+          <div class="card-header">
+            <h3>Top Source IPs</h3>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>IP Address</th>
+                  <th style="text-align:right">Events</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="topips-table-body">
+                <tr class="loading-row"><td colspan="3"><span class="spinner"></span> Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </section><!-- /topips -->
+
+  </main><!-- /main-content -->
+</div><!-- /app-layout -->
+
+<!-- JS: order matters — api.js first, then charts/alerts, then main -->
+<script src="/js/api.js"></script>
+<script src="/js/charts.js"></script>
+<script src="/js/alerts.js"></script>
+<script src="/js/main.js"></script>
+</body>
+</html>
